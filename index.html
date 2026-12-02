@@ -325,8 +325,7 @@ async function initMap(){
       el.innerHTML = ''; MAP = leafletAdapter(el); mapKind = 'leaflet'; render();
     }catch(e){ el.innerHTML = '<div class="maperr">지도를 불러오지 못했습니다. 인터넷 연결을 확인하거나 아래 네이버 지도 링크를 쓰세요.</div>'; }
   };
-  const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /\.github\.io$/.test(location.hostname);
-  if(isLocal && DATA.ncpKeyId){
+    if(DATA.ncpKeyId && !DATA.noTiles){
     window.navermap_authFailure = () => { mapKind = ''; useLeaflet(); };
     try{
       await loadScript('https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + DATA.ncpKeyId);
