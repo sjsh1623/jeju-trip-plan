@@ -99,9 +99,12 @@ section.box ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap
 .cap{font-size:13px;color:var(--muted)}
 .maperr{padding:16px;font-size:14px;color:var(--muted)}
 /* markers (inside the map; fixed colors so they read on map tiles in both themes) */
-.pin{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
-.bd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;border-radius:999px;color:#fff;font:700 12px/1 var(--body)}
-.bd.d0{background:#0d6e7a}.bd.d1{background:#c2283c}.bd.d2{background:#b85c00}.bd.dw{background:#5d6a72}
+.pin{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.pin .dots{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.dot{display:block;width:12px;height:12px;border-radius:50%}
+.dot.d0{background:#0d6e7a}.dot.d1{background:#c2283c}.dot.d2{background:#b85c00}.dot.dw{background:#5d6a72}
+.pin .lbl{font:500 12px/1.25 var(--body);color:#1d2428;background:rgba(255,255,255,.94);padding:2px 6px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25);letter-spacing:-.01em}
+#map.lowzoom .pin .lbl{display:none}
 .pop{font:14px/1.5 var(--body);color:#1d2428;background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 2px 10px rgba(0,0,0,.3);max-width:260px;display:flex;flex-direction:column;gap:6px}
 .pop b{font-size:15px}
 .pop .pt{font-size:13px;color:#5d6a72}
@@ -283,11 +286,13 @@ function naverAdapter(el){
   let objs = [];
   const info = new N.InfoWindow({content:'', borderWidth:0, backgroundColor:'transparent', disableAnchor:true, pixelOffset:new N.Point(0,-6)});
   N.Event.addListener(map, 'click', () => info.close());
+  const low = () => el.classList.toggle('lowzoom', map.getZoom() < LABEL_ZOOM);
+  N.Event.addListener(map, 'zoom_changed', low); low();
   return {
     clear(){ objs.forEach(o => o.setMap(null)); objs = []; info.close(); },
     line(pts, color, dash){ objs.push(new N.Polyline({map, path:pts.map(p=>new N.LatLng(p[0],p[1])), strokeColor:color, strokeWeight:dash?3:5, strokeOpacity:.85, strokeStyle:dash?'shortdash':'solid', strokeLineJoin:'round', strokeLineCap:'round'})); },
     marker(lat, lng, html, pop, z){
-      const m = new N.Marker({map, position:new N.LatLng(lat,lng), zIndex:z||100, icon:{content:html, anchor:new N.Point(14,14)}});
+      const m = new N.Marker({map, position:new N.LatLng(lat,lng), zIndex:z||100, icon:{content:html, anchor:new N.Point(8,8)}});
       N.Event.addListener(m, 'click', () => { if(info.getMap() && info._who === m){ info.close(); return; } info.setContent(pop); info._who = m; map.panTo(m.getPosition(), {duration:200}); setTimeout(() => info.open(map, m), 220); });
       objs.push(m);
     },
@@ -305,10 +310,12 @@ function leafletAdapter(el){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
   }
   const g = L.layerGroup().addTo(map);
+  const low = () => el.classList.toggle('lowzoom', map.getZoom() < LABEL_ZOOM);
+  map.on('zoomend', low); low();
   return {
     clear(){ g.clearLayers(); map.closePopup(); },
     line(pts, color, dash){ L.polyline(pts, {color, weight:dash?3:5, opacity:.85, dashArray:dash?'6 6':null}).addTo(g); },
-    marker(lat, lng, html, pop, z){ L.marker([lat,lng], {zIndexOffset:z||0, icon:L.divIcon({html, className:'', iconSize:null, iconAnchor:[14,14]})}).bindPopup(pop, {maxWidth:270}).addTo(g); },
+    marker(lat, lng, html, pop, z){ L.marker([lat,lng], {zIndexOffset:z||0, icon:L.divIcon({html, className:'', iconSize:null, iconAnchor:[8,8]})}).bindPopup(pop, {maxWidth:270}).addTo(g); },
     fit(b){ map.fitBounds([[b[0],b[1]],[b[2],b[3]]], {padding:[24,24]}); },
     view(lat, lng, z){ map.setView([lat,lng], z); }
   };
@@ -337,6 +344,9 @@ async function initMap(){
 }
 
 /* ---------- map render ---------- */
+const LABEL_ZOOM = 12;
+const SHORT = {airport:'제주공항',hagwi:'외도 약속',stay:'숙소',bomal:'보말칼국수',road:'구엄 돌염전',handam:'한담',goto:'고토커피바',jeremy:'제레미',suyoung:'수영밥상',nimome:'니모메',woldae:'월대천',jejujeong:'흑돼지제주정',hanarum:'한아름식당',yeontan:'연탄골목',dangke:'당케올레국수',pyoseon:'표선해변',gentiles:'카페젠타일스',seopji:'섭지코지',buchon:'부촌',fritz:'프릳츠',forest:'동백포레스트',rangi:'랑이식당',warang:'와랑와랑',layover:'레이오버',mongtan:'몽탄',lbm:'런던베이글',hamdeok:'함덕해변',ttukbaegi:'함덕뚝배기',melts:'멜츠인빌리지',roller:'롤러코스트',jamae:'자매국수',dodu:'무지개해안도로',iho:'이호테우'};
+const sn = k => SHORT[k] || P[k].n;
 let curRoute = ROUTES[0].id, curDay = 'all';
 function groupMarkers(entries){
   const groups = [];
@@ -370,7 +380,7 @@ function render(){
     if(!path){ straight = true; path = seq.map(s => [P[s.k].lat, P[s.k].lng]); }
     MAP.line(path, DAYHEX[di]);
     path.forEach(q => ext(q[0], q[1]));
-    seq.forEach((s, i) => entries.push({k:s.k, cls:'d'+di, num:i+1, label:`${d.d} ${i+1}번`, times:s.times}));
+    seq.forEach(s => entries.push({k:s.k, cls:'d'+di, label:d.d, times:s.times}));
   });
   if(curDay === 'all' || curDay === 'wait' || curDay === '0'){
     const w = ROADS.wait && ROADS.wait.path;
@@ -378,15 +388,17 @@ function render(){
     if(!w) straight = true;
     MAP.line(wp, WAITHEX, true);
     if(curDay === 'wait') wp.forEach(q => ext(q[0], q[1]));
-    const letters = ['가','나','다','라'];
-    WAIT.seq.slice(1, -1).forEach((k, i) => entries.push({k, cls:'dw', num:letters[i], label:`약속 시간 동선 ${letters[i]}`, times:null}));
-    if(curDay === 'wait') entries.push({k:WAIT.seq[0], cls:'dw', num:'약속', label:'13:50 하차 · 16:00 만나기', times:null});
+    WAIT.seq.slice(1, -1).forEach(k => entries.push({k, cls:'dw', label:'목요일 약속 시간 동선', times:null}));
+    if(curDay === 'wait') entries.push({k:WAIT.seq[0], cls:'dw', label:'13:50 하차 · 16:00 만나기', times:null});
   }
   groupMarkers(entries).forEach(g => {
-    const seen = new Set();
-    const badges = g.items.filter(e => { const id = e.cls+e.num; if(seen.has(id)) return false; seen.add(id); return true; })
-      .map(e => `<span class="bd ${e.cls}">${e.num}</span>`).join('');
-    MAP.marker(g.lat, g.lng, `<div class="pin">${badges}</div>`, popHTML(g), g.items.some(e=>e.cls!=='dw') ? 200 : 100);
+    const cls = [...new Set(g.items.map(e => e.cls))];
+    const dots = cls.map(c => `<i class="dot ${c}"></i>`).join('');
+    const oneDay = /^[0-2]$/.test(curDay);
+    const byK = {};
+    g.items.forEach(e => { (byK[e.k] = byK[e.k] || []).push(...(oneDay && e.times ? e.times : [])); });
+    const names = Object.entries(byK).map(([k, ts]) => { ts = [...new Set(ts)]; return ts.length === 1 ? `${ts[0]} ${sn(k)}` : ts.length ? `${sn(k)} ${ts.join('·')}` : sn(k); }).join(' · ');
+    MAP.marker(g.lat, g.lng, `<div class="pin"><span class="dots">${dots}</span><span class="lbl">${esc(names)}</span></div>`, popHTML(g), g.items.some(e=>e.cls!=='dw') ? 200 : 100);
   });
   if(bounds[0] < 90) MAP.fit(bounds);
   renderLegend(r);
@@ -398,15 +410,15 @@ function renderLegend(r){
     const seq = daySeq(d);
     const road = ROADS[r.id] && ROADS[r.id][di];
     const drive = road && road.min ? ` <span class="unk">· 도로 기준 운전 합계 약 ${road.min}분</span>` : '';
-    h += `<div><b class="k${di}">${d.d} ${d.date}</b>${drive}<br>${seq.map((s,i)=>`${i+1} ${esc(P[s.k].n)}`).join(' → ')}</div>`;
+    h += `<div><b class="k${di}">${d.d} ${d.date}</b>${drive}<br>${seq.map(s=>`${s.times[0]} ${esc(sn(s.k))}`).join(' → ')}</div>`;
   });
   if(curDay === 'all' || curDay === 'wait' || curDay === '0'){
-    h += `<div><b class="kw">약속 시간 동선 (회색 점선)</b><br>외도 약속 장소 → ${WAIT.seq.slice(1,-1).map((k,i)=>['가','나','다','라'][i]+' '+esc(P[k].n)).join(' → ')} → 외도 약속 장소</div>`;
+    h += `<div><b class="kw">약속 시간 동선 (회색 점선)</b><br>외도 약속 장소 → ${WAIT.seq.slice(1,-1).map(k=>esc(sn(k))).join(' → ')} → 외도 약속 장소</div>`;
   }
   document.getElementById('legend').innerHTML = h;
   const kind = mapKind === 'naver' ? '네이버 지도' : DATA.noTiles ? '없음(섬 윤곽만 표시한 약도)' : mapKind === 'leaflet' ? 'OpenStreetMap' : '';
   document.getElementById('mapcap').textContent =
-    `두 손가락으로 벌리면 확대, 한 손가락으로 끌면 이동합니다. 번호를 누르면 장소 이름과 시간이 나옵니다. ` +
+    `두 손가락으로 벌리면 확대, 한 손가락으로 끌면 이동합니다. 점을 누르면 장소 이름과 시간이 나오고, 확대하면 지도에 장소 이름이 보입니다. 하루만 골라 보면 이름 앞에 도착 시간이 붙습니다. ` +
     (straight ? '일부 구간은 도로 경로를 받지 못해 직선으로 이었습니다. ' : `선은 실제 도로를 따라 그린 경로입니다(OSRM 도로 데이터 기준이라 네이버 길찾기 추천 경로와 다를 수 있음). `) +
     `운전 시간은 정체를 빼고 계산한 값이라 실제로는 더 걸립니다. ` + (kind ? `배경 지도: ${kind}.` : '');
 }
@@ -444,7 +456,7 @@ const dayChips = document.getElementById('dayChips');
 const goChips = document.getElementById('goChips');
 [['외도 확대', () => MAP && MAP.view(P.hagwi.lat, P.hagwi.lng, 15)],
  ['애월 확대', () => MAP && MAP.view(33.474, 126.36, 13)],
- ['숙소 주변', () => MAP && MAP.view(P.stay.lat, P.stay.lng, 12)],
+ ['숙소·표선', () => MAP && MAP.view(33.327, 126.80, 12)],
  ['동복·함덕', () => MAP && MAP.view(33.55, 126.69, 14)],
  ['다시 맞추기', () => render()]].forEach(([l, f]) => {
   const c = document.createElement('button'); c.type = 'button'; c.className = 'chip go'; c.textContent = l; c.addEventListener('click', f); goChips.appendChild(c);
