@@ -138,6 +138,12 @@ section.box ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap
 .slot h3{font-size:17px;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
 .slot h3 small{font-family:var(--body);font-weight:400;font-size:13.5px;color:var(--muted)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+@media (max-width:640px){
+  .opts{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 -16px;padding:2px 16px 8px;scroll-padding:0 16px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .opts .opt{flex:0 0 84%;scroll-snap-align:start}
+  .swipe-hint{display:block}
+}
+.swipe-hint{display:none;font-size:12.5px;color:var(--muted)}
 .opt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--surface);min-width:0}
 .opt.mine{border:2px solid var(--sea);background:var(--sea-soft)}
 .opt.lead .cnt{background:var(--camellia);color:#fff}
@@ -154,6 +160,14 @@ section.box ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap
 .vbtn:disabled{opacity:.5;cursor:default}
 .voters{font-size:13px;color:var(--muted)}
 .vrow a{font-size:13.5px}
+.swipe{min-width:0;display:flex;flex-direction:column;gap:6px}
+.swipe-hint{font-size:13px;color:var(--sea);font-weight:500;text-align:right}
+.track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:6px;align-items:flex-start;scrollbar-width:thin}
+.track > .card{flex:0 0 88%;scroll-snap-align:start}
+@media (min-width:641px){.track > .card{flex-basis:82%}}
+.card.alt{background:var(--bg);border-style:dashed}
+.alt-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:500;border-radius:999px;padding:1px 8px;background:var(--surface);color:var(--muted);border:1px solid var(--line)}
 .cafe{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:8px}
 .cafe:first-of-type{border-top:0;padding-top:0}
 </style>
@@ -187,8 +201,6 @@ section.box ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap
   </div>
 
   <div id="routes"></div>
-
-  <section class="box" id="vote" aria-label="장소 투표"></section>
 
   <section class="box" id="wait"></section>
   <section class="box" id="mongtan"></section>
@@ -285,12 +297,40 @@ function stopHTML(st){
   if(st.move) return `<div class="stop">${t}<div class="card move">${esc(st.move)}</div></div>`;
   if(st.fixed){
     const p = P[st.at];
-    return `<div class="stop">${t}<div class="card fixed"><div class="name">${esc(st.fixed)}</div>${p&&p.menu?`<dl class="facts"><dt>메뉴</dt><dd class="menu">${esc(p.menu)}</dd></dl>`:''}<div class="ev">${esc(st.text)}</div>${p?placeLinks(p):''}</div></div>`;
+    return `<div class="stop">${t}${withAlts(st, `<div class="card fixed"><div class="name">${esc(st.fixed)}</div>${p&&p.menu?`<dl class="facts"><dt>메뉴</dt><dd class="menu">${esc(p.menu)}</dd></dl>`:''}<div class="ev">${esc(st.text)}</div>${p?placeLinks(p):''}</div>`)}</div>`;
   }
   const p = P[st.k];
-  return `<div class="stop">${t}<div class="card">${photoHTML(p)}
+  return `<div class="stop">${t}${withAlts(st, `<div class="card">${photoHTML(p)}
     <div class="name">${esc(p.n)}</div>${st.note?`<div class="meta">${esc(st.note)}</div>`:''}
-    ${tagsHTML(p)}${facts(p)}<div class="ev">${p.ev||''}</div>${placeLinks(p)}</div></div>`;
+    ${tagsHTML(p)}${facts(p)}<div class="ev">${p.ev||''}</div>${placeLinks(p)}</div>`)}</div>`;
+}
+
+
+/* ---------- alternatives (swipe) ---------- */
+const ALT = DATA.vote || {slots:[]};
+function optInfo(o){
+  if(o.ref){ const p = P[o.ref]; return {key:o.ref, n:p.n, area:o.area||'', menu:p.menu||'', ratings:p.ratings||'', verdict:p.verdict||'', why:p.why||'', flag:o.flag||'', url:naverLink(p)}; }
+  return {key:o.key, n:o.n, area:o.area||'', menu:o.menu||'', ratings:o.ratings||'', verdict:o.verdict||'', why:o.why||'', flag:o.flag||'', url:o.url||naverSearch(o.q||o.n)};
+}
+function altSlot(st){
+  const k = st.k || (st.fixed && st.at); if(!k) return null;
+  return ALT.slots.find(s => s.options.some(o => o.ref === k && (o.current || o.fixed)))
+    || (st.at === 'hagwi' ? ALT.slots.find(s => s.id === 'thu-meet') : null);
+}
+function altCardHTML(o, i, n, label){
+  return `<div class="card alt"><div class="alt-top"><span class="badge">${esc(label)} ${i}/${n}</span>${o.area?`<span class="meta">${esc(o.area)}</span>`:''}</div>
+    <div class="name">${esc(o.n)}</div>
+    ${o.menu?`<dl class="facts"><dt>메뉴</dt><dd class="menu">${esc(o.menu)}</dd><dt>평점</dt><dd>${esc(o.ratings)}</dd></dl>`:`<div class="meta">${esc(o.ratings)}</div>`}
+    <div class="review">${o.verdict?`<span class="verdict ${VERDICT[o.verdict]||''}">리뷰 판단: ${esc(o.verdict)}</span>`:''}${o.why?`<div>${esc(o.why)}</div>`:''}${o.flag?`<div class="flag">! ${esc(o.flag)}</div>`:''}</div>
+    <div class="links"><a href="${esc(o.url)}" target="_blank" rel="noopener">지도·리뷰 보기</a></div></div>`;
+}
+function withAlts(st, cardHTML){
+  const slot = altSlot(st); if(!slot) return cardHTML;
+  const k = st.k || st.at;
+  const others = slot.options.filter(o => o.ref !== k).map(optInfo);
+  if(!others.length) return cardHTML;
+  const label = slot.id === 'thu-meet' ? '약속 카페 후보' : '대안';
+  return `<div class="swipe" role="group" aria-label="${esc(slot.title)} 대안"><div class="swipe-hint">옆으로 밀면 ${label} ${others.length}곳 →</div><div class="track">${cardHTML}${others.map((o,i)=>altCardHTML(o,i+1,others.length,label)).join('')}</div></div>`;
 }
 
 /* ---------- route sequences ---------- */
@@ -503,105 +543,6 @@ const used = new Set(DATA.extraSrc || []); Object.values(P).forEach(p => (p.src|
 document.getElementById('srcs').innerHTML = [...used].filter(k=>SRC[k]).map(k => `<li><a href="${esc(SRC[k][1])}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('');
 initMap();
 
-/* ---------- voting ---------- */
-const VOTE = DATA.vote || {slots:[]};
-const VS = {db:null, user:null, me:null, canWrite:null, all:{}, names:{}, mine:{nick:'', picks:{}}, err:'', day:'all', saving:Promise.resolve()};
-function optInfo(o){
-  if(o.ref){ const p = P[o.ref]; return {key:o.ref, n:p.n, area:o.area||'', menu:p.menu||'', ratings:p.ratings||'', verdict:p.verdict||'', why:p.why||'', flag:o.flag||'', url:naverLink(p), current:!!o.current, fixed:!!o.fixed}; }
-  return {key:o.key, n:o.n, area:o.area||'', menu:o.menu||'', ratings:o.ratings||'', verdict:o.verdict||'', why:o.why||'', flag:o.flag||'', url:o.url||naverSearch(o.q||o.n), current:false, fixed:false};
-}
-function voterName(uid){ const d = VS.all[uid]; return (d && typeof d.nick === 'string' && d.nick.trim()) || VS.names[uid] || '참여자'; }
-function voteStatusHTML(){
-  if(!VS.db){
-    return VS.inArtifact === false || !DATA.noTiles
-      ? `<div class="vote-status warn">투표는 claude.ai 계획표 페이지에서 할 수 있습니다. 여기서는 결과 없이 후보만 보입니다. ${DATA.voteUrl?`<a href="${esc(DATA.voteUrl)}" target="_blank" rel="noopener">투표하러 가기</a>`:''}</div>`
-      : `<div class="vote-status warn">${VS.err ? esc(VS.err) : 'claude.ai에 로그인하면 투표할 수 있습니다. 지금은 후보만 보입니다.'}</div>`;
-  }
-  if(VS.canWrite === false) return `<div class="vote-status warn">이 링크로는 결과를 볼 수만 있습니다. 투표하려면 계획표 주인에게 공유 메뉴에서 '참여자(Contributor)' 권한을 받아 주세요.</div>`;
-  const n = Object.keys(VS.all).length;
-  return `<div class="vote-status">시간대마다 한 곳을 골라 주세요. 다시 누르면 취소됩니다. 지금까지 ${n}명이 참여했고, 결과는 저장되어 모두에게 보입니다.${VS.err?` <b>${esc(VS.err)}</b>`:''}</div>`;
-}
-function voteRender(){
-  const box = document.getElementById('vote'); if(!box) return;
-  const tally = {};
-  Object.entries(VS.all).forEach(([uid, d]) => {
-    const picks = (d && d.picks && typeof d.picks === 'object') ? d.picks : {};
-    Object.entries(picks).forEach(([s, k]) => { if(typeof k !== 'string') return; ((tally[s] = tally[s] || {})[k] = tally[s][k] || []).push(uid); });
-  });
-  const days = [['all','전체'],['목','목'],['금','금'],['토','토']];
-  const canVote = !!VS.db && VS.canWrite !== false && !!VS.me;
-  const focusNick = document.activeElement && document.activeElement.id === 'nick';
-  let h = `<h2>장소 투표</h2><div class="vote-top">${voteStatusHTML()}`;
-  if(canVote) h += `<label class="nick" for="nick">내 이름 <input id="nick" maxlength="20" placeholder="예: 예빈" value="${esc(VS.mine.nick||'')}"></label>`;
-  h += `<div class="vfilter">${days.map(([v,l])=>`<button type="button" class="chip" data-vday="${v}" aria-pressed="${VS.day===v}">${l}</button>`).join('')}</div></div>`;
-  VOTE.slots.forEach(s => {
-    if(VS.day !== 'all' && s.day !== VS.day) return;
-    const opts = s.options.map(optInfo);
-    const counts = opts.map(o => ((tally[s.id]||{})[o.key]||[]).length);
-    const max = Math.max(0, ...counts);
-    h += `<div class="slot"><h3>${esc(s.title)} <small>${esc(s.sub||'')}</small></h3>${s.note?`<p class="meta">${esc(s.note)}</p>`:''}<div class="opts">`;
-    opts.forEach((o, i) => {
-      const voters = (tally[s.id]||{})[o.key] || [];
-      const mine = VS.mine.picks && VS.mine.picks[s.id] === o.key;
-      const lead = max > 0 && counts[i] === max;
-      h += `<div class="opt${mine?' mine':''}${lead?' lead':''}">
-        <div class="opt-h"><b>${esc(o.n)}</b>${o.fixed?'<span class="badge cur">확정</span>':o.current?'<span class="badge cur">지금 일정</span>':'<span class="badge">대안</span>'}<span class="cnt">${voters.length}표</span></div>
-        ${o.menu?`<div class="meta">${o.area?esc(o.area)+' · ':''}${esc(o.menu)}</div>`:''}
-        <div class="meta">${esc(o.ratings)}${o.verdict?` · <span class="verdict ${VERDICT[o.verdict]||''}">${esc(o.verdict)}</span>`:''}</div>
-        ${o.why?`<div class="meta">${esc(o.why)}</div>`:''}
-        ${o.flag?`<div class="fl">! ${esc(o.flag)}</div>`:''}
-        <div class="vrow"><button type="button" class="vbtn" data-slot="${esc(s.id)}" data-key="${esc(o.key)}" ${canVote?'':'disabled'}>${mine?'내 선택 ✓':'여기로 투표'}</button>
-        <a href="${esc(o.url)}" target="_blank" rel="noopener">지도·리뷰</a>
-        ${voters.length?`<span class="voters">${voters.map(u=>esc(voterName(u))).join(', ')}</span>`:''}</div></div>`;
-    });
-    h += `</div></div>`;
-  });
-  box.innerHTML = h;
-  if(focusNick){ const n = document.getElementById('nick'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
-}
-function voteSave(){
-  if(!VS.db || !VS.me) return;
-  const body = {nick: String(VS.mine.nick||'').slice(0,20), picks: Object.assign({}, VS.mine.picks), updatedAt: new Date().toISOString()};
-  VS.saving = VS.saving.then(() => VS.db.doc('votes/' + VS.me).set(body)).then(() => { VS.err=''; }).catch(e => {
-    if(e && e.code === 'invalid_argument'){ VS.canWrite = false; VS.err=''; } else VS.err = '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
-    voteRender();
-  });
-}
-document.addEventListener('click', e => {
-  const d = e.target.closest('[data-vday]'); if(d){ VS.day = d.dataset.vday; voteRender(); return; }
-  const b = e.target.closest('.vbtn'); if(!b || b.disabled) return;
-  const s = b.dataset.slot, k = b.dataset.key;
-  VS.mine.picks = Object.assign({}, VS.mine.picks);
-  if(VS.mine.picks[s] === k) delete VS.mine.picks[s]; else VS.mine.picks[s] = k;
-  VS.all[VS.me] = {nick: VS.mine.nick, picks: VS.mine.picks};
-  voteRender(); voteSave();
-});
-let nickTimer = null;
-document.addEventListener('input', e => {
-  if(e.target.id !== 'nick') return;
-  VS.mine.nick = e.target.value;
-  clearTimeout(nickTimer); nickTimer = setTimeout(() => { VS.all[VS.me] = {nick: VS.mine.nick, picks: VS.mine.picks}; voteSave(); voteRender(); }, 700);
-});
-async function voteInit(){
-  voteRender();
-  if(!window.claude || typeof window.claude.use !== 'function'){ VS.inArtifact = false; voteRender(); return; }
-  try{
-    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
-    VS.db = db; VS.user = user;
-    if(!db){ voteRender(); return; }
-    if(user){ VS.me = await user.id(); VS.canWrite = await user.can('data.write'); }
-    const timer = setTimeout(() => { VS.err = '투표 기록을 불러오는 중입니다…'; voteRender(); }, 10000);
-    db.collection('votes').onSnapshot(async snap => {
-      clearTimeout(timer); VS.err = '';
-      const all = {}; snap.docs.forEach(d => { if(d.exists) all[d.id] = d.data(); });
-      VS.all = all;
-      if(VS.me && all[VS.me]){ const m = all[VS.me]; VS.mine = {nick: typeof m.nick==='string'?m.nick:'', picks: (m.picks && typeof m.picks==='object') ? Object.assign({}, m.picks) : {}}; }
-      if(user){ try{ const ps = await user.profiles(Object.keys(all)); VS.names = {}; Object.entries(ps||{}).forEach(([id,p]) => { if(p && p.name) VS.names[id] = p.name; }); }catch(_){} }
-      voteRender();
-    }, err => { clearTimeout(timer); VS.err = '투표 기록을 불러오지 못했습니다.'; voteRender(); });
-  }catch(e){ voteRender(); }
-}
-voteInit();
 </script>
 </body>
 </html>
