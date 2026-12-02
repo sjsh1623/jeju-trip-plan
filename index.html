@@ -404,7 +404,7 @@ function renderLegend(r){
     h += `<div><b class="kw">약속 시간 동선 (회색 점선)</b><br>외도 약속 장소 → ${WAIT.seq.slice(1,-1).map((k,i)=>['가','나','다','라'][i]+' '+esc(P[k].n)).join(' → ')} → 외도 약속 장소</div>`;
   }
   document.getElementById('legend').innerHTML = h;
-  const kind = mapKind === 'naver' ? '네이버 지도' : DATA.noTiles ? '없음(섬 윤곽만 표시한 약도. 거리 이름은 각 장소의 네이버 지도 링크로 확인)' : mapKind === 'leaflet' ? 'OpenStreetMap' : '';
+  const kind = mapKind === 'naver' ? '네이버 지도' : DATA.noTiles ? '없음(섬 윤곽만 표시한 약도)' : mapKind === 'leaflet' ? 'OpenStreetMap' : '';
   document.getElementById('mapcap').textContent =
     `두 손가락으로 벌리면 확대, 한 손가락으로 끌면 이동합니다. 번호를 누르면 장소 이름과 시간이 나옵니다. ` +
     (straight ? '일부 구간은 도로 경로를 받지 못해 직선으로 이었습니다. ' : `선은 실제 도로를 따라 그린 경로입니다(OSRM 도로 데이터 기준이라 네이버 길찾기 추천 경로와 다를 수 있음). `) +
@@ -450,6 +450,7 @@ const goChips = document.getElementById('goChips');
   const c = document.createElement('button'); c.type = 'button'; c.className = 'chip go'; c.textContent = l; c.addEventListener('click', f); goChips.appendChild(c);
 });
 document.getElementById('maptitle').textContent = ROUTES[0].name + ' 이동 경로 지도';
+if(DATA.noTiles && DATA.liveUrl){ const l=document.createElement('p'); l.className='links'; l.innerHTML=`<a href="${DATA.liveUrl}" target="_blank" rel="noopener">네이버 지도로 크게 보기 (확대·이동 가능)</a>`; document.getElementById('map').after(l); }
 
 document.getElementById('howto').innerHTML = DATA.howto;
 if(DATA.hero){ const h=document.getElementById('hero'); h.innerHTML=`<img src="${esc(DATA.hero.src)}" alt="${esc(DATA.hero.alt)}" width="1280" height="549"><figcaption>${esc(DATA.hero.alt)} · ${credit(DATA.hero)}</figcaption>`; h.hidden=false; }
